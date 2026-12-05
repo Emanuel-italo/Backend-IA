@@ -47,10 +47,20 @@ w(f"Gerado por `python eval/run_eval.py` em {NOW:%d/%m/%Y %H:%M} UTC. "
 # 1 - RAG
 cases = json.loads((EVAL / "retrieval_cases.json").read_text(encoding="utf-8"))
 hit1 = hit3 = 0
+hit_links = extras = 0
 rr: list[float] = []
 misses = []
+salvos_pelo_link = []
 for c in cases["casos"]:
-    ids = [h.chunk.id for h in retriever.search(c["q"], Profile(c["perfil"]), k=3)]
+    p = Profile(c["perfil"])
+    found = retriever.search(c["q"], p, k=3)
+    ids = [h.chunk.id for h in found]
+    exp_hits = retriever.expand(found, p, limit=1)
+    exp_ids = [h.chunk.id for h in exp_hits]
+    extras += len(exp_hits) - len(found)
+    hit_links += c["esperado"] in exp_ids
+    if c["esperado"] in exp_ids and c["esperado"] not in ids:
+        salvos_pelo_link.append(c["q"])
     rank = ids.index(c["esperado"]) + 1 if c["esperado"] in ids else None
     hit1 += rank == 1
     hit3 += rank is not None
@@ -72,7 +82,15 @@ w("|---|---|")
 w(f"| hit@1 | {hit1}/{n} ({hit1 / n:.0%}) |")
 w(f"| hit@3 | {hit3}/{n} ({hit3 / n:.0%}) |")
 w(f"| MRR@3 | {statistics.mean(rr):.3f} |")
+w(f"| hit@3 + 1 trecho ligado por [[link]] | {hit_links}/{n} ({hit_links / n:.0%}) |")
+w(f"| Trechos extras trazidos pelos links (média por pergunta) | {extras / n:.2f} |")
 w(f"| Fora do domínio corretamente rejeitadas | {len(ood) - len(ood_leaks)}/{len(ood)} |")
+if salvos_pelo_link:
+    w()
+    w("Perguntas em que o trecho esperado só chegou ao contexto pelo link:")
+    w()
+    for q in salvos_pelo_link:
+        w(f"- \"{q}\"")
 if misses:
     w()
     w("Erros de primeira posição:")

@@ -10,6 +10,8 @@ from sklearn.metrics.pairwise import cosine_similarity
 from .models import Profile
 
 PROFILE_BOOST = 0.08
+# trecho trazido por [[link]] entra com score menor que o trecho que o trouxe
+RELATED_DECAY = 0.5
 
 
 @dataclass(frozen=True)
@@ -20,12 +22,14 @@ class Chunk:
     perfis: tuple[str, ...]
     fonte: str
     palavras_chave: str = ""
+    relacionados: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
 class Hit:
     chunk: Chunk
     score: float
+    via: str | None = None  # id do trecho que trouxe este pelo link (None = veio da busca)
 
 
 class Retriever:
@@ -33,6 +37,7 @@ class Retriever:
         if not chunks:
             raise ValueError("Base de conhecimento vazia")
         self.chunks = chunks
+        self._by_id = {c.id: c for c in chunks}
         self.min_score = min_score
         self._vec = TfidfVectorizer(
             analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True, strip_accents="unicode", lowercase=True
@@ -51,6 +56,7 @@ class Retriever:
                 perfis=tuple(c.get("perfis", ["todos"])),
                 fonte=c.get("fonte", ""),
                 palavras_chave=c.get("palavras_chave", ""),
+                relacionados=tuple(c.get("relacionados", [])),
             )
             for c in raw["trechos"]
         ]
@@ -68,6 +74,29 @@ class Retriever:
             hits.append(Hit(chunk=chunk, score=float(sim) + boost))
         hits.sort(key=lambda h: h.score, reverse=True)
         return hits[:k]
+
+    def expand(self, hits: list[Hit], profile: Profile | None = None, limit: int = 1) -> list[Hit]:
+        """Acrescenta até `limit` trechos ligados por [[link]] aos que a busca encontrou.
+
+        Segue a ordem dos achados (o melhor primeiro) e a ordem dos links em cada nota.
+        Pula trechos repetidos e os que não servem para o perfil.
+        """
+        if limit <= 0 or not hits:
+            return hits
+        seen = {h.chunk.id for h in hits}
+        extra: list[Hit] = []
+        for h in hits:
+            for rid in h.chunk.relacionados:
+                rel = self._by_id.get(rid)
+                if rel is None or rid in seen:
+                    continue
+                if profile and profile.value not in rel.perfis and "todos" not in rel.perfis:
+                    continue
+                seen.add(rid)
+                extra.append(Hit(chunk=rel, score=h.score * RELATED_DECAY, via=h.chunk.id))
+                if len(extra) >= limit:
+                    return hits + extra
+        return hits + extra
 
 
 ISSUE_QUERY = {

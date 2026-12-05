@@ -54,14 +54,16 @@ def template_explanation(facts: dict, hits: list[Hit], source: str = "template",
 
 
 class Explainer:
-    def __init__(self, retriever: Retriever, llm=None, top_k: int = 2):
+    def __init__(self, retriever: Retriever, llm=None, top_k: int = 2, related: int = 0):
         self.retriever = retriever
         self.llm = llm
         self.top_k = top_k
+        self.related = related
 
     def explain(self, profile: Profile, facts: dict) -> Explanation:
         # 1 - busca na base (RAG) usando os problemas da rota
         hits = self.retriever.search(build_query(facts["perfil"], facts["codigos"]), profile, self.top_k)
+        hits = self.retriever.expand(hits, profile, self.related)
         if self.llm is None:
             return template_explanation(facts, hits)
 

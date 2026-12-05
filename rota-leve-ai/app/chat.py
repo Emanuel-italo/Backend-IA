@@ -76,10 +76,11 @@ def eh_emergencia(texto: str) -> bool:
 
 
 class ChatAssistant:
-    def __init__(self, retriever: Retriever, llm=None, top_k: int = 3):
+    def __init__(self, retriever: Retriever, llm=None, top_k: int = 3, related: int = 0):
         self.retriever = retriever
         self.llm = llm
         self.top_k = top_k
+        self.related = related
 
     def reply(self, profile: Profile, messages: list[ChatMessage], route_facts: list[dict]) -> ChatResponse:
         # 1 - esconde os dados pessoais
@@ -90,6 +91,7 @@ class ChatAssistant:
 
         # 2 - busca na base (RAG)
         hits = self.retriever.search(pergunta, profile, self.top_k)
+        hits = self.retriever.expand(hits, profile, self.related)
         if self.llm is None:
             return resposta_de_reserva(hits, "template", None)
 

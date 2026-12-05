@@ -1,6 +1,6 @@
 # Resultados da avaliação
 
-Gerado por `python eval/run_eval.py` em 18/11/2026 23:00 UTC. As seções 1 a 3 são determinísticas e rodam sem chave de API.
+Gerado por `python eval/run_eval.py` em 05/12/2026 15:18 UTC. As seções 1 a 3 são determinísticas e rodam sem chave de API.
 
 ## 1. Recuperação (RAG básico)
 
@@ -11,6 +11,8 @@ Conjunto: 22 perguntas escritas à mão em linguagem de usuário + 8 perguntas f
 | hit@1 | 20/22 (91%) |
 | hit@3 | 22/22 (100%) |
 | MRR@3 | 0.947 |
+| hit@3 + 1 trecho ligado por [[link]] | 22/22 (100%) |
+| Trechos extras trazidos pelos links (média por pergunta) | 1.00 |
 | Fora do domínio corretamente rejeitadas | 7/8 |
 
 Erros de primeira posição:

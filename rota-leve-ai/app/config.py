@@ -22,6 +22,8 @@ class Settings:
 
     rag_top_k: int = int(os.getenv("RAG_TOP_K", "2"))
     rag_min_score: float = float(os.getenv("RAG_MIN_SCORE", "0.15"))
+    # quantos trechos ligados por [[link]] nas notas entram como contexto extra (0 desliga)
+    rag_related: int = int(os.getenv("RAG_RELATED", "1"))
 
 
 def get_settings() -> Settings:

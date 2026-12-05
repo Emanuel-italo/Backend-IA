@@ -33,7 +33,7 @@ def get_ranker() -> RouteRanker:
     catalog = Catalog.from_file(s.data_dir / "pontos.json")
     store = ReportStore.from_seed(s.data_dir / "relatos.json")
     retriever = Retriever.from_file(s.data_dir / "base_conhecimento.json", min_score=s.rag_min_score)
-    return RouteRanker(catalog, store, Explainer(retriever, build_llm(s), s.rag_top_k))
+    return RouteRanker(catalog, store, Explainer(retriever, build_llm(s), s.rag_top_k, s.rag_related))
 
 
 def require_api_key(x_api_key: str | None = Header(default=None)) -> None:
@@ -72,5 +72,6 @@ def rank_routes(req: RankRequest) -> RankResponse:
 def chat(req: ChatRequest) -> ChatResponse:
     ranker = get_ranker()
     facts = ranker.route_facts(req.profile, req.routes, reports=req.reports) if req.routes else []
-    assistant = ChatAssistant(ranker.explainer.retriever, ranker.explainer.llm)
+    assistant = ChatAssistant(ranker.explainer.retriever, ranker.explainer.llm,
+                              related=ranker.explainer.related)
     return assistant.reply(req.profile, req.messages, facts)
